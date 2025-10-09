@@ -1,0 +1,29 @@
+{% for t in transactions %}
+<tr data-transaction-id="{{ t.transaction_id }}"
+    class="_status-{{ t.get('status', 'ok')|lower }}"
+    hx-get="/api/htmx/transaction/{{ t.transaction_id }}/detail"
+    hx-target="#_aside-detail-tbody"
+    hx-swap="innerHTML"
+    onclick="showTransactionAside('{{ t.transaction_id }}')">
+  {% for col in columns %}
+  <td>
+    {% if col.key == 'timestamp' %}
+    <span class="_clickable-time">{{ t.get(col.key, '') }}</span>
+    {% else %}
+    {{ t.get(col.key, '') }}
+    {% endif %}
+  </td>
+  {% endfor %}
+</tr>
+{% endfor %}
+{% if has_more %}
+<tr id="_scroll-trigger"
+    hx-get="/api/htmx/transactions/more?tab={{ view_type }}&offset={{ next_offset }}"
+    hx-trigger="intersect once"
+    hx-swap="afterend"
+    hx-select="tr"
+    style="height: 1px;">
+  <td colspan="{{ columns|length }}"></td>
+</tr>
+{% endif %}
+

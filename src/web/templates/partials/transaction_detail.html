@@ -1,0 +1,114 @@
+    {% if transaction %}
+    <tr><td>ID транзакции:</td><td>{{ transaction.transaction_id }}</td></tr>
+    <tr><td>Correlation ID:</td><td>{{ transaction.correlation_id }}</td></tr>
+    <tr><td>Время:</td><td>{{ transaction.timestamp }}</td></tr>
+    <tr><td>Счёт отправителя:</td><td>{{ transaction.sender_account }}</td></tr>
+    <tr><td>Счёт получателя:</td><td>{{ transaction.receiver_account }}</td></tr>
+    <tr><td>Сумма:</td><td>{{ transaction.amount }}</td></tr>
+    <tr><td>Тип транзакции:</td><td>{{ transaction.transaction_type }}</td></tr>
+    <tr><td>Категория мерчанта:</td><td>{{ transaction.merchant_category }}</td></tr>
+    <tr><td>Местоположение:</td><td>{{ transaction.location }}</td></tr>
+    <tr><td>Устройство:</td><td>{{ transaction.device_used }}</td></tr>
+    <tr><td>Канал платежа:</td><td>{{ transaction.payment_channel }}</td></tr>
+    <tr data-transaction-id="{{ transaction.transaction_id }}">
+        <td>Статус:</td>
+        <td class="status-cell">{{ transaction.status }}</td>
+    </tr>
+    <tr><td>Мошенничество:</td><td>{{ "Да" if transaction.is_fraud else "Нет" }}</td></tr>
+    <tr><td>Тип мошенничества:</td><td>{{ transaction.fraud_type or "Нет" }}</td></tr>
+    <tr><td>Правила:</td><td>{{ transaction.rule_ids }}</td></tr>
+    <tr><td>Время с последней транзакции:</td><td>{{ transaction.time_since_last_transaction }}ч</td></tr>
+    <tr><td>Счётчик отклонения трат:</td><td>{{ transaction.spending_deviation_score }}</td></tr>
+    <tr><td>Счётчик скорости:</td><td>{{ transaction.velocity_score }}</td></tr>
+    <tr><td>Счётчик гео-аномалий:</td><td>{{ transaction.geo_anomaly_score }}</td></tr>
+    <tr><td>IP адрес:</td><td>{{ transaction.ip_address }}</td></tr>
+    <tr><td>Хэш устройства:</td><td>{{ transaction.device_hash }}</td></tr>
+    <tr><td>Риск:</td><td>{{ transaction.risk_score }}</td></tr>
+    <tr><td>Время обработки:</td><td>{{ transaction.processing_time }}мс</td></tr>
+    <tr><td></td><td></td></tr>
+    <tr>
+      <td>
+        <a href="#"
+         onclick="markAsFraud('{{ transaction.transaction_id }}'); return false;"
+          class="tab-link">
+        Признать фродом
+      </a>
+      </td>
+      <td>
+        <a href="#"
+           onclick="markAsNotFraud('{{ transaction.transaction_id }}'); return false;"
+            class="tab-link">
+          Признать валидной
+        </a>
+      </td>
+    </tr>
+
+    <style>
+    .tab-link {
+        display: inline-block;
+        padding: 6px 12px;
+        text-align: center;
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: bold;
+        color: black;
+        background-color: #c0c0c0;
+        border: 1px solid #808080;
+        border-radius: 2px;
+        cursor: pointer;
+        transition: background-color 0.2s, color 0.2s;
+    }
+
+    .tab-link:hover {
+        background-color: #808080;
+        color: white;
+    }
+    </style>
+
+    <script>
+        async function markAsFraud(transactionId) {
+            try {
+                const res = await fetch('/api/fraud', {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({transaction_id: transactionId})
+                });
+                const data = await res.json();
+
+                // Update the status cell
+                const statusCell = document.querySelector(
+                    `tr[data-transaction-id="${transactionId}"] .status-cell`
+                );
+                if (statusCell) statusCell.textContent = 'ERROR';
+
+
+                alert(data.message || `Транзакция ${transactionId} отмечена как мошенническая`);
+            } catch (err) {
+                console.error(err);
+                alert('Ошибка при отправке запроса');
+            }
+        }
+
+        async function markAsNotFraud(transactionId) {
+            try {
+                const res = await fetch('/api/not_fraud', {
+                    method: 'PATCH',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({transaction_id: transactionId})
+                });
+                const data = await res.json();
+
+                // Update the status cell
+                const statusCell = document.querySelector(
+                    `tr[data-transaction-id="${transactionId}"] .status-cell`
+                );
+                if (statusCell) statusCell.textContent = 'OK';
+
+                alert(data.message || `Транзакция ${transactionId} отмечена как валидная`);
+            } catch (err) {
+                console.error(err);
+                alert('Ошибка при отправке запроса');
+            }
+        }
+        </script>
+    {% endif %}

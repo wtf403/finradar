@@ -1,0 +1,10 @@
+<div class="status-bar">
+  <p class="status-bar-field">Всего: {{ total_count }}</p>
+  <p class="status-bar-field">Показано: {{ showing_count }}</p>
+  <p class="status-bar-field">Обновлено: {{ last_update }}</p>
+  <p class="status-bar-field" style="margin-left: auto;">
+    <button class="_control-btn" id="_lock-btn" onclick="toggleAutoRefresh()">⏸</button>
+    <button class="_control-btn _refresh-btn" onclick="refreshCurrentView()"></button>
+  </p>
+</div>
+

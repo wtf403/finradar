@@ -1,0 +1,456 @@
+{% extends "index.html" %}
+
+{% block title %}Статистика - Финансовый Радар{% endblock %}
+
+{% block content %}
+<div class="stats-wrapper">
+    <div class="stats-canvas" id="stats-canvas"></div>
+
+    <div class="status-bar secondary-bar" id="secondary-bar">
+        <div class="status-bar-field" style="display:flex;align-items:center;gap:6px;">
+            <button id="add-graph-btn">➕ Добавить график</button>
+            <button id="reflow-btn">↔ Изменить расположение</button>
+            <button id="reset-btn">⟲ Сбросить расположение</button>
+            <div id="icons" class="icons" style="display:flex;gap:6px;overflow:auto;"></div>
+        </div>
+        <div class="status-bar-field" style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+            <button id="btn-prom" title="Prometheus UI">🔥 Prometheus</button>
+            <button id="btn-graf" title="Grafana UI">📈 Grafana</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка: добавить график -->
+<div class="modal-overlay" id="add-graph-modal">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Добавить график</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('add-graph-modal')"></button>
+            </div>
+        </div>
+        <div class="window-body">
+            <div class="field-row">
+                <label for="graph-title">Название</label>
+                <input id="graph-title" type="text" placeholder="Например: CPU / Memory">
+            </div>
+            <div class="field-row">
+                <label for="graph-url">URL iframe</label>
+                <input id="graph-url" type="text" placeholder="https://...">
+            </div>
+            <section class="field-row" style="justify-content:flex-end;margin-top:8px;">
+                <button id="graph-add-confirm">Добавить</button>
+            </section>
+        </div>
+    </div>
+    </div>
+
+<!-- Модалка: редактирование графика -->
+<div class="modal-overlay" id="edit-graph-modal">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Настройки графика</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('edit-graph-modal')"></button>
+            </div>
+        </div>
+        <div class="window-body">
+            <input id="edit-id" type="hidden">
+            <div class="field-row">
+                <label for="edit-title">Название</label>
+                <input id="edit-title" type="text">
+            </div>
+            <div class="field-row">
+                <label for="edit-url">URL iframe</label>
+                <input id="edit-url" type="text">
+            </div>
+            <section class="field-row" style="justify-content:flex-end;margin-top:8px;">
+                <button id="edit-save">Сохранить</button>
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- Контекстное меню и поповер для иконок -->
+<div class="window icon-menu" id="icon-menu" style="display:none;position:fixed;z-index:10000;min-width:160px;">
+    <div class="window-body">
+        <button class="menu-open" style="width:100%;text-align:left;">Открыть</button>
+        <button class="menu-prefs" style="width:100%;text-align:left;">Настройки</button>
+        <button class="menu-move" style="width:100%;text-align:left;">Переместить</button>
+        <button class="menu-delete" style="width:100%;text-align:left;">Удалить</button>
+    </div>
+    </div>
+
+<div class="window icon-popover" id="icon-popover" style="display:none;position:fixed;z-index:10001;max-width:320px;">
+    <div class="window-body" id="icon-popover-text"></div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Состояние панели
+    let graphs = [];
+    let maxZIndex = 10;
+    let dragWindow = null;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+    let dragContainerRect = null;
+    let currentMenuIconId = null;
+    let resizing = null; // { dir, id, startX, startY, startRect }
+
+    const storageKey = 'stats_graphs_v1';
+
+    function loadGraphs() {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) {
+            try { graphs = JSON.parse(raw) || []; } catch(e) { graphs = []; }
+        }
+        if (!graphs.length) {
+            graphs = [
+                { id: crypto.randomUUID(), title: 'CPU / Memory', url: 'https://snapshots.raintank.io/dashboard-solo/snapshot/y7zwi2bZ7FcoTlB93WN7yWO4aMiz3pZb?orgId=1&panelId=4&kiosk&theme=light', hidden: false },
+                { id: crypto.randomUUID(), title: 'Alert Rate', url: 'https://snapshots.raintank.io/dashboard-solo/snapshot/y7zwi2bZ7FcoTlB93WN7yWO4aMiz3pZb?orgId=1&panelId=4&kiosk&theme=light', hidden: false }
+            ];
+            saveGraphs();
+        }
+    }
+
+    function saveGraphs() {
+        localStorage.setItem(storageKey, JSON.stringify(graphs));
+    }
+
+    function truncateName(name) {
+        if (name.length <= 20) return name;
+        return name.slice(0, 20) + '…';
+    }
+
+    function placeGrid() {
+        const canvas = document.getElementById('stats-canvas');
+        const rect = canvas.getBoundingClientRect();
+        const cols = Math.max(1, Math.floor(rect.width / 420));
+        const cellW = Math.floor(rect.width / cols);
+        const cellH = 300;
+
+        graphs.forEach((g, idx) => {
+            const el = document.getElementById('win-' + g.id);
+            if (!el) return;
+            const col = idx % cols;
+            const row = Math.floor(idx / cols);
+            el.style.left = (col * cellW + 10) + 'px';
+            el.style.top = (row * (cellH + 20) + 10) + 'px';
+            el.style.width = (cellW - 20) + 'px';
+            el.style.height = cellH + 'px';
+        });
+    }
+
+    function bringToFront(el) {
+        maxZIndex += 1;
+        el.style.zIndex = maxZIndex;
+    }
+
+    function startDragWindow(e, id) {
+        if (e.target.closest('.title-bar-controls')) return;
+        dragWindow = document.getElementById('win-' + id);
+        const r = dragWindow.getBoundingClientRect();
+        dragOffsetX = e.clientX - r.left;
+        dragOffsetY = e.clientY - r.top;
+        dragContainerRect = document.getElementById('stats-canvas').getBoundingClientRect();
+        bringToFront(dragWindow);
+        document.addEventListener('mousemove', onDragMove);
+        document.addEventListener('mouseup', stopDragWindow);
+        e.preventDefault();
+    }
+
+    function onDragMove(e) {
+        if (!dragWindow) return;
+        dragWindow.style.left = (e.clientX - dragContainerRect.left - dragOffsetX) + 'px';
+        dragWindow.style.top = (e.clientY - dragContainerRect.top - dragOffsetY) + 'px';
+    }
+
+    function stopDragWindow() {
+        dragWindow = null;
+        document.removeEventListener('mousemove', onDragMove);
+        document.removeEventListener('mouseup', stopDragWindow);
+    }
+
+    function startResize(e, dir, id) {
+        const el = document.getElementById('win-' + id);
+        bringToFront(el);
+        const r = el.getBoundingClientRect();
+        dragContainerRect = document.getElementById('stats-canvas').getBoundingClientRect();
+        resizing = { dir, id, startX: e.clientX, startY: e.clientY, startRect: { x: r.left - dragContainerRect.left, y: r.top - dragContainerRect.top, w: r.width, h: r.height } };
+        document.addEventListener('mousemove', onResizeMove);
+        document.addEventListener('mouseup', stopResize);
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    function onResizeMove(e) {
+        if (!resizing) return;
+        const el = document.getElementById('win-' + resizing.id);
+        const dx = e.clientX - resizing.startX;
+        const dy = e.clientY - resizing.startY;
+        const s = resizing.startRect;
+        const minW = 260, minH = 160;
+        let x = s.x, y = s.y, w = s.w, h = s.h;
+        const dir = resizing.dir;
+        if (dir.includes('e')) w = Math.max(minW, s.w + dx);
+        if (dir.includes('s')) h = Math.max(minH, s.h + dy);
+        if (dir.includes('w')) { w = Math.max(minW, s.w - dx); x = s.x + dx; }
+        if (dir.includes('n')) { h = Math.max(minH, s.h - dy); y = s.y + dy; }
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.width = w + 'px';
+        el.style.height = h + 'px';
+    }
+
+    function stopResize() {
+        resizing = null;
+        document.removeEventListener('mousemove', onResizeMove);
+        document.removeEventListener('mouseup', stopResize);
+    }
+
+    function hideToBar(id) {
+        const w = document.getElementById('win-' + id);
+        if (w) w.style.display = 'none';
+        const g = graphs.find(x => x.id === id);
+        if (g) g.hidden = true;
+        saveGraphs();
+        renderIcons();
+    }
+
+    function restoreFromBar(id) {
+        const w = document.getElementById('win-' + id);
+        if (w) {
+            w.style.display = 'block';
+            bringToFront(w);
+        }
+        const g = graphs.find(x => x.id === id);
+        if (g) g.hidden = false;
+        saveGraphs();
+        renderIcons();
+    }
+
+    function openEdit(id) {
+        const g = graphs.find(x => x.id === id);
+        if (!g) return;
+        document.getElementById('edit-id').value = g.id;
+        document.getElementById('edit-title').value = g.title;
+        document.getElementById('edit-url').value = g.url;
+        document.getElementById('edit-graph-modal').classList.add('active');
+    }
+
+    function removeGraph(id) {
+        const idx = graphs.findIndex(x => x.id === id);
+        if (idx >= 0) graphs.splice(idx, 1);
+        saveGraphs();
+        renderAll();
+    }
+
+    function buildWindow(g) {
+        const el = document.createElement('div');
+        el.className = 'window draggable win';
+        el.id = 'win-' + g.id;
+        el.style.position = 'absolute';
+        el.style.zIndex = ++maxZIndex;
+        if (g.hidden) el.style.display = 'none';
+
+        el.innerHTML = `
+            <div class="title-bar" onmousedown="startDragWindow(event, '${g.id}')">
+                <div class="title-bar-text">${g.title}</div>
+                <div class="title-bar-controls">
+                    <button aria-label="Help" onclick="openEdit('${g.id}')">?</button>
+                    <button aria-label="Minimize" onclick="hideToBar('${g.id}')"></button>
+                </div>
+            </div>
+            <div class="window-body" style="flex:1;overflow:hidden;padding:0;">
+                <iframe src="${g.url}" style="display:block;width:100%;height:100%;border:none;"></iframe>
+            </div>
+            <div class="resize-handle handle-n" onmousedown="startResize(event,'n','${g.id}')"></div>
+            <div class="resize-handle handle-s" onmousedown="startResize(event,'s','${g.id}')"></div>
+            <div class="resize-handle handle-w" onmousedown="startResize(event,'w','${g.id}')"></div>
+            <div class="resize-handle handle-e" onmousedown="startResize(event,'e','${g.id}')"></div>
+            <div class="resize-handle handle-nw" onmousedown="startResize(event,'nw','${g.id}')"></div>
+            <div class="resize-handle handle-ne" onmousedown="startResize(event,'ne','${g.id}')"></div>
+            <div class="resize-handle handle-sw" onmousedown="startResize(event,'sw','${g.id}')"></div>
+            <div class="resize-handle handle-se" onmousedown="startResize(event,'se','${g.id}')"></div>
+        `;
+
+        el.addEventListener('mousedown', () => bringToFront(el));
+        return el;
+    }
+
+    function renderWindows() {
+        const canvas = document.getElementById('stats-canvas');
+        canvas.innerHTML = '';
+        graphs.forEach(g => canvas.appendChild(buildWindow(g)));
+        placeGrid();
+    }
+
+    function renderIcons() {
+        const wrap = document.getElementById('icons');
+        wrap.innerHTML = '';
+        graphs.forEach(g => {
+            const icon = document.createElement('button');
+            icon.className = 'graph_icon' + (g.hidden ? '' : ' graph_icon_open');
+            icon.draggable = true;
+            icon.dataset.id = g.id;
+            icon.title = g.title;
+            icon.innerHTML = `📈 <span class="graph-icon-label">${truncateName(g.title)}</span>`;
+
+            icon.addEventListener('click', () => restoreFromBar(g.id));
+
+            icon.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                currentMenuIconId = g.id;
+                const menu = document.getElementById('icon-menu');
+                menu.style.left = e.clientX + 'px';
+                menu.style.top = e.clientY + 'px';
+                menu.style.display = 'block';
+            });
+
+            icon.addEventListener('mouseenter', (e) => {
+                const p = document.getElementById('icon-popover');
+                document.getElementById('icon-popover-text').textContent = g.title;
+                p.style.left = (e.clientX + 8) + 'px';
+                p.style.top = (e.clientY + 8) + 'px';
+                p.style.display = 'block';
+            });
+            icon.addEventListener('mouseleave', () => {
+                document.getElementById('icon-popover').style.display = 'none';
+            });
+
+            icon.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', g.id);
+            });
+            icon.addEventListener('dragover', (e) => e.preventDefault());
+            icon.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const fromId = e.dataTransfer.getData('text/plain');
+                const toId = g.id;
+                if (fromId === toId) return;
+                const fromIdx = graphs.findIndex(x => x.id === fromId);
+                const toIdx = graphs.findIndex(x => x.id === toId);
+                const [moved] = graphs.splice(fromIdx, 1);
+                graphs.splice(toIdx, 0, moved);
+                saveGraphs();
+                renderIcons();
+            });
+
+            wrap.appendChild(icon);
+        });
+    }
+
+    function renderAll() {
+        renderWindows();
+        renderIcons();
+    }
+
+    // Контекстное меню обработчики
+    document.addEventListener('click', (e) => {
+        const menu = document.getElementById('icon-menu');
+        if (menu.style.display === 'block' && !menu.contains(e.target)) {
+            menu.style.display = 'none';
+        }
+    });
+
+    document.getElementById('icon-menu').addEventListener('click', (e) => {
+        const id = currentMenuIconId;
+        if (!id) return;
+        if (e.target.classList.contains('menu-open')) {
+            restoreFromBar(id);
+        } else if (e.target.classList.contains('menu-prefs')) {
+            openEdit(id);
+        } else if (e.target.classList.contains('menu-delete')) {
+            removeGraph(id);
+        }
+        document.getElementById('icon-menu').style.display = 'none';
+    });
+
+    // Добавление/редактирование
+    document.getElementById('add-graph-btn').addEventListener('click', () => {
+        document.getElementById('graph-title').value = '';
+        document.getElementById('graph-url').value = '';
+        document.getElementById('add-graph-modal').classList.add('active');
+    });
+
+    document.getElementById('graph-add-confirm').addEventListener('click', () => {
+        const title = (document.getElementById('graph-title').value || '').trim();
+        const url = (document.getElementById('graph-url').value || '').trim();
+        if (!title || !url) return;
+        graphs.push({ id: crypto.randomUUID(), title, url, hidden: false });
+        saveGraphs();
+        closeModal('add-graph-modal');
+        renderAll();
+    });
+
+    document.getElementById('edit-save').addEventListener('click', () => {
+        const id = document.getElementById('edit-id').value;
+        const g = graphs.find(x => x.id === id);
+        if (!g) return;
+        g.title = (document.getElementById('edit-title').value || '').trim();
+        g.url = (document.getElementById('edit-url').value || '').trim();
+        saveGraphs();
+        closeModal('edit-graph-modal');
+        renderAll();
+    });
+
+    // Инициализация
+    window.addEventListener('resize', placeGrid);
+    loadGraphs();
+    renderAll();
+</script>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .stats-wrapper {
+        position: fixed;
+        top: 40px;
+        left: 0;
+        right: 0;
+        bottom: 32px;
+        background: #008080;
+    }
+    .stats-canvas {
+        position: absolute;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        bottom: 40px;
+        overflow: hidden;
+    }
+    .secondary-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: #c0c0c0;
+        border-top: 1px solid #fff;
+        display: flex;
+        gap: 0;
+        align-items: center;
+        padding: 2px 4px;
+    }
+    .graph-icon-label {
+        max-width: 160px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: inline-block;
+        vertical-align: middle;
+    }
+    .win { display: flex; flex-direction: column; overflow: hidden; }
+    .win .title-bar { cursor: move; }
+    .resize-handle { position: absolute; background: transparent; }
+    .handle-n { top: -2px; left: 8px; right: 8px; height: 6px; cursor: ns-resize; }
+    .handle-s { bottom: -2px; left: 8px; right: 8px; height: 6px; cursor: ns-resize; }
+    .handle-w { top: 8px; bottom: 8px; left: -2px; width: 6px; cursor: ew-resize; }
+    .handle-e { top: 8px; bottom: 8px; right: -2px; width: 6px; cursor: ew-resize; }
+    .handle-nw { top: -2px; left: -2px; width: 10px; height: 10px; cursor: nwse-resize; }
+    .handle-ne { top: -2px; right: -2px; width: 10px; height: 10px; cursor: nesw-resize; }
+    .handle-sw { bottom: -2px; left: -2px; width: 10px; height: 10px; cursor: nesw-resize; }
+    .handle-se { bottom: -2px; right: -2px; width: 10px; height: 10px; cursor: nwse-resize; }
+    .graph_icon { display:flex; align-items:center; gap:4px; padding:2px 6px; cursor:pointer; }
+    .graph_icon_open { box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #000; background:#fff; }
+</style>
+{% endblock %}

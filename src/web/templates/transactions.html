@@ -1,0 +1,365 @@
+{% extends "index.html" %}
+{% block title %}Транзакции - Финансовый Радар{% endblock %}
+
+{% block content %}
+<div class="window _main-window">
+  <div class="title-bar">
+    <div class="title-bar-text">Транзакции</div>
+  </div>
+  <div style="margin: 8px" data-current-tab="{{ active_tab }}">
+    <menu role="tablist">
+      <li role="tab" {% if active_tab == 'all' %}aria-selected="true"{% endif %}>
+      <li role="tab" {% if active_tab == 'all' %}aria-selected="true"{% endif %}>
+        <a href="#"
+           hx-get="/api/htmx/transactions/view?tab=all"
+           hx-target="._view-content"
+           hx-swap="innerHTML"
+           onclick="switchTabUI(this, 'all'); return false;">
+          Все транзакции
+        </a>
+      </li>
+      <li role="tab" {% if active_tab == 'alerts' %}aria-selected="true"{% endif %}>
+        <a href="#"
+           hx-get="/api/htmx/transactions/view?tab=alerts"
+           hx-target="._view-content"
+           hx-swap="innerHTML"
+           onclick="switchTabUI(this, 'alerts'); return false;">
+          Оповещения
+        </a>
+      </li>
+      <li role="tab" {% if active_tab == 'errors' %}aria-selected="true"{% endif %}>
+        <a href="#"
+           hx-get="/api/htmx/transactions/view?tab=errors"
+           hx-target="._view-content"
+           hx-swap="innerHTML"
+           onclick="switchTabUI(this, 'errors'); return false;">
+          Фрод
+        </a>
+      </li>
+    </menu>
+
+    <div class="window" role="tabpanel">
+      <div class="_window-body _view-content">
+        {% include 'partials/transactions_view.html' %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/htmx.org@1.9.10"></script>
+<script>
+  let selectedTransactionId = null;
+  let currentTab = "{{ active_tab }}";
+  let autoRefreshEnabled = true;
+
+  function getCurrentTab() {
+    const container = document.querySelector('[data-current-tab]');
+    return container ? container.dataset.currentTab : currentTab;
+  }
+
+  function switchTabUI(linkElement, tab) {
+    currentTab = tab;
+
+    document.querySelectorAll('menu[role="tablist"] li').forEach((li) => {
+        li.removeAttribute("aria-selected");
+    });
+    linkElement.closest("li").setAttribute("aria-selected", "true");
+
+    const container = document.querySelector('[data-current-tab]');
+    if (container) {
+      container.dataset.currentTab = tab;
+    }
+
+    closeAside();
+  }
+
+  function refreshCurrentView() {
+    const tab = getCurrentTab();
+    htmx.ajax('GET', `/api/htmx/transactions/view?tab=${tab}`, {
+      target: '._view-content',
+      swap: 'innerHTML'
+    });
+  }
+
+  function toggleAutoRefresh() {
+    autoRefreshEnabled = !autoRefreshEnabled;
+    const lockBtn = document.querySelector('._lock-btn');
+    if (!lockBtn) return;
+
+    if (autoRefreshEnabled) {
+      lockBtn.classList.remove('_locked');
+      lockBtn.textContent = '⏸';
+    } else {
+      lockBtn.classList.add('_locked');
+      lockBtn.textContent = '▶';
+    }
+
+    const statusBar = document.querySelector('._status-bar-container');
+    if (statusBar) {
+      if (autoRefreshEnabled) {
+        statusBar.setAttribute('hx-trigger', 'every 5s');
+        htmx.process(statusBar);
+      } else {
+        statusBar.removeAttribute('hx-trigger');
+      }
+    }
+  }
+
+  function showTransactionAside(transactionId) {
+    selectedTransactionId = transactionId;
+
+    document.querySelectorAll("._transactions-tbody tr").forEach((tr) => {
+      tr.classList.remove("_active");
+    });
+    event.target.closest("tr").classList.add("_active");
+
+    const aside = document.querySelector("._transaction-aside");
+    const tableArea = document.querySelector("._table-area");
+
+    tableArea.classList.add("_with-aside");
+    aside.classList.add("_active");
+  }
+
+  function closeAside() {
+    const aside = document.querySelector("._transaction-aside");
+    const tableArea = document.querySelector("._table-area");
+
+    if (aside && tableArea) {
+    tableArea.classList.remove("_with-aside");
+    aside.classList.remove("_active");
+
+    document.querySelectorAll("._transactions-tbody tr").forEach((tr) => {
+      tr.classList.remove("_active");
+    });
+    }
+
+    selectedTransactionId = null;
+  }
+
+  function resetFilters() {
+    const filterInputs = [
+      'filter', 'filter-status', 'filter-amount-min', 'filter-amount-max',
+      'filter-currency', 'filter-country', 'filter-rule', 'filter-risk-score-min',
+      'filter-risk-score-max', 'filter-error-type', 'search-input'
+    ];
+
+    filterInputs.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+  }
+
+  function applyFilters() {
+    const tab = getCurrentTab();
+    console.log(`Applying filters for ${tab} view`);
+  }
+
+  function performSearch() {
+    const column = document.getElementById("search-column")?.value;
+    const searchTerm = document.getElementById("search-input")?.value;
+    const tab = getCurrentTab();
+    console.log(`Searching ${column} for "${searchTerm}" in ${tab} view`);
+  }
+
+  document.body.addEventListener('htmx:afterSwap', function(event) {
+    if (event.detail.target.classList.contains('_transactions-tbody') || event.detail.target.classList.contains('_view-content')) {
+      if (selectedTransactionId) {
+        const selectedRow = document.querySelector(`tr[data-transaction-id="${selectedTransactionId}"]`);
+        if (selectedRow) {
+          selectedRow.classList.add("_active");
+        }
+      }
+    }
+  });
+
+  document.body.addEventListener('htmx:beforeSwap', function(event) {
+    if (event.detail.target.classList.contains('_view-content')) {
+      closeAside();
+    }
+  });
+</script>
+{% endblock %}
+
+{% block styles %}
+<style>
+  ._main-window {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+
+  ._window-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  ._content-area {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  ._table-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+
+    &._with-aside {
+      flex: 0 1 70%;
+    }
+  }
+
+  ._sunken-panel {
+    flex: 1;
+    overflow-x: scroll;
+    overflow-y: scroll;
+
+    &::-webkit-scrollbar {
+      width: 16px;
+      height: 16px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: #c0c0c0;
+      border: 1px solid #808080;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #fff #000 #000 #fff;
+
+      &:active {
+        border-color: #000 #fff #fff #000;
+      }
+    }
+
+    &::-webkit-scrollbar-corner {
+      background: #c0c0c0;
+    }
+  }
+
+  ._transactions-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+
+    & th {
+      padding: 2px 4px;
+      border: 1px solid #c0c0c0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 80px;
+      background: #c0c0c0;
+      font-weight: bold;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      user-select: none;
+    }
+
+    & td {
+      padding: 2px 4px;
+      border: 1px solid #c0c0c0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 80px;
+    }
+  }
+
+  ._transactions-tbody tr {
+    cursor: pointer;
+    background: #ffffff;
+
+    &._status-alert {
+      background: #ffffcc;
+    }
+
+    &._status-error {
+      background: #ffcccc;
+    }
+
+    &:hover {
+      background: #d3d3d3;
+    }
+
+    &._active {
+      background: #000080;
+      color: #fff;
+    }
+  }
+
+  ._clickable-time {
+    font-weight: bold;
+    text-decoration: underline;
+  }
+
+  ._aside-panel {
+    display: none;
+    width: 30%;
+    min-width: 300px;
+    flex-shrink: 0;
+    border-left: 2px solid #000;
+
+    &._active {
+      display: block;
+    }
+  }
+
+  ._aside-body {
+    height: calc(100% - 28px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    background: #fff;
+  }
+
+  ._aside-detail-table {
+    width: 100%;
+    border-collapse: collapse;
+
+    & td {
+      padding: 4px;
+      border-bottom: 1px solid #c0c0c0;
+    }
+  }
+
+  ._control-btn {
+    min-width: 20px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 12px;
+    margin-left: 4px;
+
+    &._locked {
+      background: #ff8080;
+    }
+  }
+
+  ._refresh-btn {
+    display: inline-block;
+    width: 20px;
+    height: 16px;
+    padding: 0;
+    background-image: url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0118.8-4.3M22 12.5a10 10 0 01-18.8 4.2"/></svg>');
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 12px 12px;
+  }
+</style>
+{% endblock %}

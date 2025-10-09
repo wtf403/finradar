@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.venv
+.idea
+*.sqlite3
+*.log
+instance/
+data/dataset.csv
+app.log

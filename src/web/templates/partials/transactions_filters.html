@@ -1,0 +1,148 @@
+{% if view_type == 'all' %}
+
+<div class="filter-controls">
+  <input type="datetime-local" id="filter" style="width: 180px" />
+
+  <label for="filter-status">Status:</label>
+  <select id="filter-status" style="width: 100px">
+    <option value="">All</option>
+    <option value="OK">OK</option>
+    <option value="ALERT">ALERT</option>
+    <option value="ERROR">ERROR</option>
+  </select>
+
+  <label for="filter-amount-min">Amount:</label>
+  <input
+    type="number"
+    id="filter-amount-min"
+    placeholder="Min"
+    style="width: 80px"
+  />
+  <span>-</span>
+  <input
+    type="number"
+    id="filter-amount-max"
+    placeholder="Max"
+    style="width: 80px"
+  />
+
+  <label for="filter-currency">Currency:</label>
+  <select id="filter-currency" style="width: 80px">
+    <option value="">All</option>
+    <option value="USD">USD</option>
+    <option value="EUR">EUR</option>
+    <option value="GBP">GBP</option>
+    <option value="JPY">JPY</option>
+  </select>
+
+  <label for="filter-country">Country:</label>
+  <select id="filter-country" style="width: 80px">
+    <option value="">All</option>
+    <option value="US">US</option>
+    <option value="UK">UK</option>
+    <option value="DE">DE</option>
+    <option value="FR">FR</option>
+    <option value="JP">JP</option>
+    <option value="CN">CN</option>
+  </select>
+
+  <button onclick="applyFilters()">Применить</button>
+  <button onclick="resetFilters()">Сброс</button>
+</div>
+
+<div class="filter-controls">
+  <select id="search-column" style="width: 150px">
+    <option value="transaction_id" selected>Transaction ID</option>
+    <option value="correlation_id">Correlation ID</option>
+    <option value="from_account">From Account</option>
+    <option value="to_account">To Account</option>
+    <option value="from_name">From Name</option>
+    <option value="to_name">To Name</option>
+    <option value="ip_address">IP Address</option>
+  </select>
+  <input
+    type="text"
+    id="search-input"
+    placeholder="Search..."
+    style="flex: 1"
+  />
+  <button onclick="performSearch()">Найти</button>
+</div>
+{% elif view_type == 'alerts' %}
+
+<div class="filter-controls">
+  <input type="datetime-local" id="filter" style="width: 180px" />
+
+  <label for="filter-rule">Rule ID:</label>
+  <select id="filter-rule" style="width: 120px">
+    <option value="">All Rules</option>
+    <option value="R-001">R-001</option>
+    <option value="R-002">R-002</option>
+    <option value="R-003">R-003</option>
+  </select>
+
+  <label for="filter-risk-score">Risk Score:</label>
+  <input
+    type="number"
+    id="filter-risk-score-min"
+    placeholder="Min"
+    style="width: 60px"
+  />
+  <span>-</span>
+  <input
+    type="number"
+    id="filter-risk-score-max"
+    placeholder="Max"
+    style="width: 60px"
+  />
+
+  <button onclick="applyFilters()">Применить</button>
+  <button onclick="resetFilters()">Сброс</button>
+</div>
+
+<div class="filter-controls">
+  <select id="search-column" style="width: 150px">
+    <option value="transaction_id" selected>Transaction ID</option>
+    <option value="correlation_id">Correlation ID</option>
+    <option value="rule_ids">Rule IDs</option>
+  </select>
+  <input
+    type="text"
+    id="search-input"
+    placeholder="Search..."
+    style="flex: 1"
+  />
+  <button onclick="performSearch()">Найти</button>
+</div>
+{% elif view_type == 'errors' %}
+
+<div class="filter-controls">
+  <input type="datetime-local" id="filter" style="width: 180px" />
+
+  <label for="filter-error-type">Error Type:</label>
+  <select id="filter-error-type" style="width: 150px">
+    <option value="">All Errors</option>
+    <option value="validation">Validation</option>
+    <option value="processing">Processing</option>
+    <option value="timeout">Timeout</option>
+  </select>
+
+  <button onclick="applyFilters()">Применить</button>
+  <button onclick="resetFilters()">Сброс</button>
+</div>
+
+<div class="filter-controls">
+  <select id="search-column" style="width: 150px">
+    <option value="transaction_id" selected>Transaction ID</option>
+    <option value="correlation_id">Correlation ID</option>
+  </select>
+  <input
+    type="text"
+    id="search-input"
+    placeholder="Search..."
+    style="flex: 1"
+  />
+  <button onclick="performSearch()">Найти</button>
+</div>
+{% endif %}
+

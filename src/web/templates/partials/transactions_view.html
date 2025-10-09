@@ -1,0 +1,56 @@
+<!-- Filters Island -->
+<div class="_filters-container">
+  {% include 'partials/transactions_filters.html' %}
+</div>
+
+<!-- Table Island -->
+<div class="_content-area">
+  <div class="_table-area">
+    <div class="_sunken-panel _transactions-container">
+      <table class="_transactions-table">
+        <thead>
+          <tr class="_table-header">
+            {% for col in columns %}
+            <th>{{ col.label }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody class="_transactions-tbody">
+          {% include 'partials/transactions_table.html' %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <aside class="_aside-panel _transaction-aside">
+    <table class="_aside-detail-table">
+      <thead>
+        <tr>
+          <th
+            style="
+              cursor: pointer;
+              text-align: center;
+              font-weight: bold ;
+            "
+            onclick="closeAside()"
+            >
+            <<<
+          <th>Детали транзакции</th>
+        </tr>
+      </thead>
+      <tbody class="_aside-body _aside-detail-tbody">
+        <!-- -->
+      </tbody>
+    </table>
+  </aside>
+</div>
+
+<!-- Status Bar Island with Controls -->
+<div
+  class="_status-bar-container"
+  hx-get="/api/htmx/transactions/status?tab={{ view_type }}"
+  hx-trigger="every 5s"
+  hx-swap="innerHTML"
+>
+  {% include 'partials/transactions_status.html' %}
+</div>

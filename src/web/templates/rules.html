@@ -1,0 +1,556 @@
+{% extends "index.html" %}
+
+{% block title %}Правила - Финансовый Радар{% endblock %}
+
+{% block content %}
+<div class="window main-window">
+    <div class="title-bar">
+        <div class="title-bar-text">Правила</div>
+    </div>
+    <div class="window-body">
+        <div class="constructor-toolbar">
+            <button onclick="document.getElementById('rule-edit-modal').classList.add('active')">
+                + Создать правило
+            </button>
+            <button>Импорт</button>
+            <button>Экспорт</button>
+            <button>Валидировать все</button>
+        </div>
+
+        <div class="rule-constructor" id="rule-editor-container">
+            <fieldset>
+                <legend>Редактор правила: <span id="current-rule-id">{{ selected_rule.rule_id }}</span></legend>
+
+                <div class="form-row">
+                    <label for="rule-name-edit">Название:</label>
+                    <input type="text" id="rule-name-edit" value="{{ selected_rule.name }}" />
+                </div>
+
+                <div class="form-row">
+                    <label for="rule-type-edit">Тип:</label>
+                    <select id="rule-type-edit">
+                        <option {% if selected_rule.rule_type == 'Alert' %}selected{% endif %}>Alert</option>
+                        <option {% if selected_rule.rule_type == 'Block' %}selected{% endif %}>Block</option>
+                        <option {% if selected_rule.rule_type == 'Monitor' %}selected{% endif %}>Monitor</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <label for="rule-priority-edit">Приоритет:</label>
+                    <select id="rule-priority-edit">
+                        <option {% if selected_rule.priority == 'Low' %}selected{% endif %}>Low</option>
+                        <option {% if selected_rule.priority == 'Medium' %}selected{% endif %}>Medium</option>
+                        <option {% if selected_rule.priority == 'High' %}selected{% endif %}>High</option>
+                        <option {% if selected_rule.priority == 'Critical' %}selected{% endif %}>Critical</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <input type="checkbox" id="rule-enabled-edit"
+                           {% if selected_rule.enabled == true %}checked{% endif %} />
+                    <label for="rule-enabled-edit">Включено</label>
+                </div>
+
+                <fieldset style="margin-top: 12px;">
+                    <legend>Фильтры</legend>
+                    <div class="filter-tree">
+                        <div class="filter-node">
+                            <div class="filter-row">
+                                <select class="filter-operator">
+                                    <option>Where</option>
+                                    <option>And</option>
+                                    <option>Or</option>
+                                </select>
+                                <select class="filter-field">
+                                    <option>Amount</option>
+                                    <option>Status</option>
+                                    <option>From</option>
+                                    <option>To</option>
+                                    <option>Currency</option>
+                                    <option>Country</option>
+                                </select>
+                                <select class="filter-condition">
+                                    <option>></option>
+                                    <option><</option>
+                                    <option>=</option>
+                                    <option>Contains</option>
+                                </select>
+                                <input type="text" class="filter-value" placeholder="10000" value="10000" />
+                                <button type="button">×</button>
+                            </div>
+                        </div>
+
+                        <div class="filter-node">
+                            <div class="filter-row">
+                                <select class="filter-operator">
+                                    <option>And</option>
+                                    <option>Or</option>
+                                </select>
+                                <select class="filter-field">
+                                    <option>Currency</option>
+                                </select>
+                                <select class="filter-condition">
+                                    <option>=</option>
+                                </select>
+                                <input type="text" class="filter-value" value="USD" />
+                                <button type="button">×</button>
+                            </div>
+                        </div>
+
+                        <button type="button" class="filter-add-btn">+ Добавить условие</button>
+                    </div>
+                </fieldset>
+
+                <fieldset style="margin-top: 12px;">
+                    <legend>Параметры (JSON)</legend>
+                    <div class="form-row">
+                        <textarea id="rule-params-edit" rows="8">{
+  "threshold": 10000,
+  "currency": "USD",
+  "window": "1h",
+  "action": "notify_admin",
+  "email": "alerts@radar.local"
+}</textarea>
+                    </div>
+                </fieldset>
+
+                <div class="button-row">
+                    <button>Сохранить</button>
+                    <button>Валидировать</button>
+                    <button>Тестировать</button>
+                    <button>Удалить</button>
+                </div>
+            </fieldset>
+        </div>
+    </div>
+</div>
+
+<div class="window sidebar">
+    <div class="title-bar">
+        <div class="title-bar-text">Список правил</div>
+    </div>
+    <div class="window-body">
+        <div class="tabs-menu">
+            <button id="tab-list" class="active" onclick="switchRulesTab('list')">
+                Список
+            </button>
+            <button id="tab-enabled" onclick="switchRulesTab('enabled')">
+                Активные
+            </button>
+            <button id="tab-disabled" onclick="switchRulesTab('disabled')">
+                Отключенные
+            </button>
+        </div>
+
+        <form class="search-row" onsubmit="searchRules(event)">
+            <input type="text" id="rules-search" class="search-input" placeholder="Поиск правил..." />
+            <button type="submit">🔍</button>
+        </form>
+
+        <div class="filters-row">
+            <button onclick="filterRulesByType()">Type: All</button>
+            <button onclick="filterRulesByPriority()">Priority: All</button>
+        </div>
+
+        <div class="table-wrapper" id="rules-table-container">
+            <div class="sunken-panel">
+                <table class="interactive" id="rules-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Priority</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rules-tbody">
+                        <tr>
+                            <td colspan="5" style="text-align: center; padding: 20px;">
+                                Loading data...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentRulesTab = 'list';
+    let allRules = [];
+    let selectedRuleId = '{{ selected_rule.rule_id }}';
+
+    // Initialize
+    loadRules();
+
+    function switchRulesTab(tab) {
+        currentRulesTab = tab;
+
+        // Update active button
+        document.querySelectorAll('.tabs-menu button').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        document.getElementById(`tab-${tab}`).classList.add('active');
+
+        renderRules();
+    }
+
+    async function loadRules() {
+        try {
+            const response = await fetch(`/api/rules?tab=${currentRulesTab}`);
+            const data = await response.json();
+            allRules = data.rules;
+            renderRules();
+        } catch (error) {
+            console.error('Error loading rules:', error);
+        }
+    }
+
+    function renderRules() {
+        const tbody = document.getElementById('rules-tbody');
+
+        let rules = allRules;
+
+        // Filter by tab
+        if (currentRulesTab === 'enabled') {
+            rules = allRules.filter(r => r.enabled === true);
+        } else if (currentRulesTab === 'disabled') {
+            rules = allRules.filter(r => r.enabled === false);
+        }
+
+        if (rules.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No rules found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rules.map(rule => `
+            <tr data-rule-id="${rule.rule_id}" onclick="selectRule('${rule.rule_id}')">
+                <td>${rule.rule_id}</td>
+                <td>${rule.name}</td>
+                <td>${rule.rule_type}</td>
+                <td style="color: ${rule.enabled === true ? '#008000' : '#808080'};">
+                    ${rule.enabled === true ? '✓' : '✗'}
+                </td>
+                <td>${rule.priority}</td>
+            </tr>
+        `).join('');
+
+        // Highlight selected rule
+        const selectedRow = tbody.querySelector(`tr[data-rule-id="${selectedRuleId}"]`);
+        if (selectedRow) {
+            selectedRow.classList.add('active');
+        }
+    }
+
+    async function selectRule(ruleId) {
+        selectedRuleId = ruleId;
+
+        // Remove active class from all rows
+        document.querySelectorAll('#rules-tbody tr').forEach(tr => {
+            tr.classList.remove('active');
+        });
+
+        // Add active to clicked row
+        const clickedRow = document.querySelector(`tr[data-rule-id="${ruleId}"]`);
+        if (clickedRow) {
+            clickedRow.classList.add('active');
+        }
+
+        // Load rule details
+        try {
+            const response = await fetch(`/api/rule/${ruleId}`);
+            const rule = await response.json();
+            updateRuleEditor(rule);
+        } catch (error) {
+            console.error('Error loading rule:', error);
+        }
+    }
+
+    function updateRuleEditor(rule) {
+        document.getElementById('current-rule-id').textContent = rule.rule_id;
+        document.getElementById('rule-name-edit').value = rule.name;
+        document.getElementById('rule-type-edit').value = rule.rule_type;
+        document.getElementById('rule-priority-edit').value = rule.priority;
+        document.getElementById('rule-enabled-edit').checked = rule.enabled === true;
+
+        // Update params textarea
+        const params = {
+            threshold: 10000,
+            currency: "USD",
+            window: "1h",
+            action: "notify_admin",
+            email: "alerts@radar.local"
+        };
+        document.getElementById('rule-params-edit').value = JSON.stringify(params, null, 2);
+    }
+
+    function searchRules(event) {
+        event.preventDefault();
+        const searchTerm = document.getElementById('rules-search').value.toLowerCase();
+
+        if (!searchTerm) {
+            renderRules();
+            return;
+        }
+
+        const filtered = allRules.filter(r =>
+            r.id.toLowerCase().includes(searchTerm) ||
+            r.name.toLowerCase().includes(searchTerm) ||
+            r.type.toLowerCase().includes(searchTerm)
+        );
+
+        const tbody = document.getElementById('rules-tbody');
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No rules found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(rule => `
+            <tr data-rule-id="${rule.rule_id}" onclick="selectRule('${rule.rule_id}')">
+                <td>${rule.rule_id}</td>
+                <td>${rule.name}</td>
+                <td>${rule.rule_type}</td>
+                <td style="color: ${rule.enabled === true ? '#008000' : '#808080'};">
+                    ${rule.enabled === true ? '✓' : '✗'}
+                </td>
+                <td>${rule.priority}</td>
+            </tr>
+        `).join('');
+    }
+
+    function filterRulesByType() {
+        // TODO: Implement type filter
+        console.log('Filter by type');
+    }
+
+    function filterRulesByPriority() {
+        // TODO: Implement priority filter
+        console.log('Filter by priority');
+    }
+</script>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .main-window {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+    }
+
+    .window-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .sidebar {
+        width: 40%;
+        min-width: 300px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .sidebar .window-body {
+        flex: 1;
+        overflow: auto;
+        padding: 8px;
+    }
+
+    .constructor-toolbar {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #808080;
+        flex-shrink: 0;
+    }
+
+    .rule-constructor {
+        flex: 1;
+        overflow: auto;
+    }
+
+    .tabs-menu {
+        display: flex;
+        gap: 2px;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+    }
+
+    .tabs-menu button {
+        padding: 4px 12px;
+        cursor: pointer;
+    }
+
+    .tabs-menu button.active {
+        box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff;
+    }
+
+    .search-row {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .search-input {
+        flex: 1;
+    }
+
+    .filters-row {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+    }
+
+    .table-wrapper {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .sunken-panel {
+        flex: 1;
+        overflow-x: auto;
+        overflow-y: auto;
+        min-height: 0;
+        min-width: 0;
+        border: 2px solid;
+        border-color: #808080 #fff #fff #808080;
+        padding: 2px;
+    }
+
+    .sunken-panel table {
+        width: max-content;
+        min-width: 100%;
+        border-collapse: collapse;
+        table-layout: auto;
+    }
+
+    .sunken-panel table th,
+    .sunken-panel table td {
+        padding: 2px 4px;
+        border: 1px solid #c0c0c0;
+        white-space: nowrap;
+    }
+
+    .sunken-panel table th {
+        background: #c0c0c0;
+        font-weight: bold;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    table.interactive tbody tr {
+        cursor: pointer;
+    }
+
+    table.interactive tbody tr:hover {
+        background: #000080;
+        color: #fff;
+    }
+
+    table.interactive tbody tr.active {
+        background: #000080;
+        color: #fff;
+    }
+
+    .form-row {
+        margin-bottom: 12px;
+    }
+
+    .form-row label {
+        display: block;
+        margin-bottom: 4px;
+    }
+
+    .form-row input,
+    .form-row select,
+    .form-row textarea {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .button-row {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+    }
+
+    .filter-tree {
+        margin-left: 0;
+    }
+
+    .filter-node {
+        margin-bottom: 8px;
+    }
+
+    .filter-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 4px;
+    }
+
+    .filter-row select,
+    .filter-row input {
+        padding: 2px 4px;
+    }
+
+    .filter-operator {
+        width: 80px;
+    }
+
+    .filter-field {
+        width: 120px;
+    }
+
+    .filter-condition {
+        width: 100px;
+    }
+
+    .filter-value {
+        flex: 1;
+    }
+
+    .filter-children {
+        margin-left: 20px;
+        padding-left: 12px;
+        border-left: 2px solid #808080;
+    }
+
+    .filter-add-btn {
+        font-size: 11px;
+        padding: 2px 8px;
+    }
+
+    .rule-enabled {
+        color: #008000;
+    }
+
+    .rule-disabled {
+        color: #808080;
+    }
+</style>
+{% endblock %}

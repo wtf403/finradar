@@ -1,0 +1,53 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'financial-radar'
+    environment: 'production'
+
+scrape_configs:
+  # Веб-приложение
+  - job_name: 'web'
+    static_configs:
+      - targets: ['web:8000']
+        labels:
+          service: 'web'
+    metrics_path: '/metrics'
+
+  # Воркеры
+  - job_name: 'workers'
+    dns_sd_configs:
+      - names:
+          - 'tasks.worker'
+        type: 'A'
+        port: 9091
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: instance
+
+  # RabbitMQ
+  - job_name: 'rabbitmq'
+    static_configs:
+      - targets: ['rabbitmq:15692']
+        labels:
+          service: 'rabbitmq'
+
+  # TimescaleDB (через postgres_exporter если установлен)
+  - job_name: 'timescaledb'
+    static_configs:
+      - targets: ['timescaledb:9187']
+        labels:
+          service: 'timescaledb'
+
+  # Notifications
+  - job_name: 'notifications'
+    dns_sd_configs:
+      - names:
+          - 'tasks.notifications'
+        type: 'A'
+        port: 9092
+
+  # self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

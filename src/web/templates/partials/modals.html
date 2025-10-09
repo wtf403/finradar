@@ -1,0 +1,304 @@
+<!-- Filter Time Modal -->
+<div id="filter-time" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Фильтр: Время</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('filter-time')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <form>
+                <div class="form-row">
+                    <label for="time-range">Временной период:</label>
+                    <select id="time-range">
+                        <option value="15m">Последние 15 минут</option>
+                        <option value="30m">Последние 30 минут</option>
+                        <option value="1h">Последний час</option>
+                        <option value="3h">Последние 3 часа</option>
+                        <option value="6h">Последние 6 часов</option>
+                        <option value="12h">Последние 12 часов</option>
+                        <option value="24h">Последние 24 часа</option>
+                        <option value="custom">Произвольный период</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <label for="time-from">От:</label>
+                    <input type="datetime-local" id="time-from" />
+                </div>
+
+                <div class="form-row">
+                    <label for="time-to">До:</label>
+                    <input type="datetime-local" id="time-to" />
+                </div>
+
+                <div class="button-row">
+                    <button type="submit">Применить</button>
+                    <button type="button" onclick="closeModal('filter-time')">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Status Modal -->
+<div id="filter-status" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Фильтр: Статус</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('filter-status')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <form>
+                <fieldset>
+                    <legend>Выберите статусы:</legend>
+                    <div class="form-row">
+                        <input type="checkbox" id="status-ok" />
+                        <label for="status-ok">OK</label>
+                    </div>
+                    <div class="form-row">
+                        <input type="checkbox" id="status-alert" />
+                        <label for="status-alert">ALERT</label>
+                    </div>
+                    <div class="form-row">
+                        <input type="checkbox" id="status-error" />
+                        <label for="status-error">ERROR</label>
+                    </div>
+                </fieldset>
+
+                <div class="button-row">
+                    <button type="submit">Применить</button>
+                    <button type="button" onclick="closeModal('filter-status')">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Filter Accounts Modal -->
+<div id="filter-accounts" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Фильтр: Счета</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('filter-accounts')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <form>
+                <div class="form-row">
+                    <label for="account-from">From Account:</label>
+                    <input type="text" id="account-from" placeholder="ACC_XXXX" />
+                </div>
+
+                <div class="form-row">
+                    <label for="account-to">To Account:</label>
+                    <input type="text" id="account-to" placeholder="ACC_XXXX" />
+                </div>
+
+                <div class="button-row">
+                    <button type="submit">Применить</button>
+                    <button type="button" onclick="closeModal('filter-accounts')">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Advanced Filter Modal -->
+<div id="filter-advanced" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Расширенный фильтр</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('filter-advanced')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <div class="filter-tree">
+                <div class="filter-node">
+                    <div class="filter-row">
+                        <select class="filter-operator">
+                            <option>Where</option>
+                            <option>And</option>
+                            <option>Or</option>
+                        </select>
+                        <select class="filter-field">
+                            <option>Amount</option>
+                            <option>Status</option>
+                            <option>From</option>
+                            <option>To</option>
+                        </select>
+                        <select class="filter-condition">
+                            <option>></option>
+                            <option><</option>
+                            <option>=</option>
+                            <option>Contains</option>
+                        </select>
+                        <input type="text" class="filter-value" placeholder="Значение" />
+                        <button type="button">×</button>
+                    </div>
+                </div>
+
+                <div class="filter-node">
+                    <div class="filter-row">
+                        <select class="filter-operator">
+                            <option>And</option>
+                            <option>Or</option>
+                        </select>
+                        <button type="button">×</button>
+                    </div>
+
+                    <div class="filter-children">
+                        <div class="filter-node">
+                            <div class="filter-row">
+                                <select class="filter-operator">
+                                    <option>Where</option>
+                                </select>
+                                <select class="filter-field">
+                                    <option>Status</option>
+                                </select>
+                                <select class="filter-condition">
+                                    <option>=</option>
+                                </select>
+                                <input type="text" class="filter-value" placeholder="Значение" />
+                                <button type="button">×</button>
+                            </div>
+                        </div>
+
+                        <div class="filter-node">
+                            <div class="filter-row">
+                                <select class="filter-operator">
+                                    <option>And</option>
+                                </select>
+                                <select class="filter-field">
+                                    <option>Amount</option>
+                                </select>
+                                <select class="filter-condition">
+                                    <option>></option>
+                                </select>
+                                <input type="text" class="filter-value" placeholder="Значение" />
+                                <button type="button">×</button>
+                            </div>
+                        </div>
+
+                        <button type="button" class="filter-add-btn">+ Добавить условие</button>
+                    </div>
+                </div>
+
+                <button type="button" class="filter-add-btn">+ Добавить условие</button>
+            </div>
+
+            <div class="button-row">
+                <button type="button">Применить фильтр</button>
+                <button type="button">Сохранить как правило</button>
+                <button type="button" onclick="closeModal('filter-advanced')">Отмена</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Rule Edit Modal -->
+<div id="rule-edit-modal" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Создание нового правила</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('rule-edit-modal')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <form>
+                <div class="form-row">
+                    <label for="rule-name">Name:</label>
+                    <input type="text" id="rule-name" placeholder="Enter rule name" />
+                </div>
+
+                <div class="form-row">
+                    <label for="rule-type">Type:</label>
+                    <select id="rule-type">
+                        <option value="alert">Alert</option>
+                        <option value="block">Block</option>
+                        <option value="monitor">Monitor</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <label for="rule-priority">Priority:</label>
+                    <select id="rule-priority">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <input type="checkbox" id="rule-enabled" checked />
+                    <label for="rule-enabled">Enabled</label>
+                </div>
+
+                <div class="button-row">
+                    <button type="button">Создать</button>
+                    <button type="button" onclick="closeModal('rule-edit-modal')">Отмена</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Alerts Modal -->
+<div id="alerts-modal" class="modal-overlay">
+    <div class="window modal-content">
+        <div class="title-bar">
+            <div class="title-bar-text">Уведомления</div>
+            <div class="title-bar-controls">
+                <button aria-label="Close" onclick="closeModal('alerts-modal')">✕</button>
+            </div>
+        </div>
+        <div class="window-body">
+            <div class="table-wrapper" style="max-height: 400px;">
+                <div class="sunken-panel">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Type</th>
+                                <th>Message</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>14:22:54</td>
+                                <td>ALERT</td>
+                                <td>High-value transaction detected: $15,000.00</td>
+                                <td><button>View</button></td>
+                            </tr>
+                            <tr>
+                                <td>14:16:55</td>
+                                <td>ALERT</td>
+                                <td>Suspicious pattern: Rule R-003 triggered</td>
+                                <td><button>View</button></td>
+                            </tr>
+                            <tr>
+                                <td>14:11:22</td>
+                                <td>ALERT</td>
+                                <td>Amount threshold exceeded: $12,500.00</td>
+                                <td><button>View</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="button-row">
+                <button>Отметить все как прочитанные</button>
+                <button onclick="closeModal('alerts-modal')">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+

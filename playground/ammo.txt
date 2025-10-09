@@ -1,0 +1,11 @@
+[Host: web:8000]
+[Connection: close]
+[User-Agent: tank]
+
+/health
+/api/transactions?tab=all&limit=50
+/api/transactions?tab=alerts&limit=50
+/api/rules
+/stats
+/
+

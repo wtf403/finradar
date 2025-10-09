@@ -1,0 +1,457 @@
+{% extends "index.html" %}
+{% block title %}Логи / Журнал - Финансовый Радар{% endblock %}
+
+{% block content %}
+<div class="window main-window">
+    <div class="title-bar">
+        <div class="title-bar-text">Логи/Журнал - Лента событий</div>
+    </div>
+    <div class="window-body">
+        <div class="tabs-menu">
+            <button id="tab-events" class="active" onclick="switchTab('events')">
+                События
+            </button>
+            <button id="tab-errors" onclick="switchTab('errors')">
+                Ошибки
+            </button>
+            <button id="tab-warnings" onclick="switchTab('warnings')">
+                Предупреждения
+            </button>
+        </div>
+
+        <form class="search-row" onsubmit="handleSearch(event)">
+            <label for="log-search">Correlation ID:</label>
+            <input type="text" id="log-search" class="search-input"
+                   placeholder="COR-XXXXX-XXXXX-XXXXX" />
+            <button type="submit">Найти</button>
+        </form>
+
+        <div class="filters-row">
+            <label for="log-level">Уровень:</label>
+            <select id="log-level" onchange="filterLogs()">
+                <option value="all">Все</option>
+                <option value="INFO">INFO</option>
+                <option value="WARN">WARN</option>
+                <option value="ERROR">ERROR</option>
+            </select>
+            <label for="log-component">Компонент:</label>
+            <select id="log-component" onchange="filterLogs()">
+                <option value="all">Все</option>
+                <option value="Receiver">Receiver</option>
+                <option value="Queue">Queue</option>
+                <option value="Rules Engine">Rules Engine</option>
+                <option value="Notifications">Notifications</option>
+            </select>
+            <button onclick="refreshLogs()">Обновить</button>
+        </div>
+
+        <div class="log-feed" id="log-feed">
+            <div id="new-logs-alert" class="new-data-indicator" style="display: none;" onclick="loadNewLogs()">
+                Новые логи доступны! Нажмите для загрузки
+            </div>
+            <div id="log-entries"></div>
+        </div>
+    </div>
+</div>
+
+<div class="window sidebar">
+    <div class="title-bar">
+        <div class="title-bar-text">Аудит-лог изменений</div>
+    </div>
+    <div class="window-body">
+        <div class="sunken-panel" id="audit-log-container">
+            <table class="interactive" id="audit-log-table">
+                <thead>
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Rule</th>
+                        <th>Changes</th>
+                    </tr>
+                </thead>
+                <tbody id="audit-log-tbody">
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 20px;">Loading data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination-controls">
+            <button id="audit-prev-page" onclick="loadAuditPreviousPage()" disabled>◄ Предыдущие</button>
+            <span style="padding: 2px 8px; font-size: 11px;">Показано: <span id="audit-current-count">0</span></span>
+            <button id="audit-next-page" onclick="loadAuditNextPage()">Следующие ►</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .main-window {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+    }
+
+    .main-window .window-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .sidebar {
+        width: 40%;
+        min-width: 300px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .sidebar .window-body {
+        flex: 1;
+        overflow: auto;
+        padding: 8px;
+    }
+
+    .tabs-menu {
+        display: flex;
+        gap: 2px;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+    }
+
+    .tabs-menu button.active {
+        box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff;
+    }
+
+    .search-row {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .search-input {
+        flex: 1;
+    }
+
+    .filters-row {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 8px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+    }
+
+    .log-feed {
+        flex: 1;
+        overflow: auto;
+        position: relative;
+    }
+
+    .log-entry {
+        padding: 4px;
+        margin-bottom: 2px;
+        border: 1px solid #808080;
+        background: #fff;
+        font-size: 11px;
+    }
+
+    .log-entry.info {
+        border-left: 3px solid #0000ff;
+    }
+
+    .log-entry.warn {
+        border-left: 3px solid #ffff00;
+    }
+
+    .log-entry.error {
+        border-left: 3px solid #ff0000;
+    }
+
+    .log-timestamp {
+        font-weight: bold;
+        margin-right: 8px;
+    }
+
+    .log-level {
+        display: inline-block;
+        padding: 1px 4px;
+        margin-right: 8px;
+        background: #c0c0c0;
+    }
+
+    .sunken-panel {
+        flex: 1;
+        overflow-x: auto;
+        overflow-y: auto;
+        min-height: 0;
+        min-width: 0;
+        border: 2px solid;
+        border-color: #808080 #fff #fff #808080;
+        padding: 2px;
+    }
+
+    .sunken-panel table {
+        width: max-content;
+        min-width: 100%;
+        border-collapse: collapse;
+        table-layout: auto;
+    }
+
+    .sunken-panel table th,
+    .sunken-panel table td {
+        padding: 2px 4px;
+        border: 1px solid #c0c0c0;
+        white-space: nowrap;
+    }
+
+    .sunken-panel table th {
+        background: #c0c0c0;
+        font-weight: bold;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+
+    table.interactive tbody tr {
+        cursor: pointer;
+    }
+
+    table.interactive tbody tr:hover {
+        background: #000080;
+        color: #fff;
+    }
+
+    .pagination-controls {
+        display: flex;
+        gap: 4px;
+        padding: 4px;
+        background: #c0c0c0;
+        border-top: 1px solid #fff;
+        flex-shrink: 0;
+    }
+
+    .new-data-indicator {
+        position: sticky;
+        top: 0;
+        background: #000080;
+        color: #fff;
+        padding: 4px 8px;
+        border: 2px solid;
+        border-color: #fff #000 #000 #fff;
+        font-size: 11px;
+        cursor: pointer;
+        z-index: 5;
+        text-align: center;
+        animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+        0%, 50% { opacity: 1; }
+        51%, 100% { opacity: 0.7; }
+    }
+
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let currentTab = 'events';
+    let logs = [];
+    let newLogs = [];
+    let auditLogs = [];
+    let auditCursor = null;
+    let auditCursors = [null];
+    let auditCurrentPage = 0;
+    const PAGE_SIZE = 50;
+
+    logs = [];
+
+    // Инициализация
+    renderLogs();
+    loadAuditLogs();
+
+    // Обновления в реальном времени
+    socket.on('new_log_entry', function(logEntry) {
+        newLogs.push(logEntry);
+        updateNewLogsIndicator();
+    });
+
+    socket.on('new_audit_entry', function(auditEntry) {
+        // Prepend to audit logs if we're on first page
+        if (auditCurrentPage === 0) {
+            auditLogs.unshift(auditEntry);
+            renderAuditLogs();
+        }
+    });
+
+    // Function to fetch logs
+    async function loadLogs(limit = 100) {
+        try {
+            const response = await fetch(`/api/logs?limit=${limit}`);
+            const data = await response.json();
+            logs = [...data]; // store each log as a separate element
+            renderLogs();     // render immediately after fetch
+        } catch (error) {
+            console.error('Error loading logs:', error);
+        }
+    }
+
+    function updateNewLogsIndicator() {
+        const indicator = document.getElementById('new-logs-alert');
+        if (newLogs.length > 0) {
+            indicator.textContent = `${newLogs.length} новых логов! Нажмите для загрузки`;
+            indicator.style.display = 'block';
+        } else {
+            indicator.style.display = 'none';
+        }
+    }
+
+    function loadNewLogs() {
+        logs = [...newLogs.reverse(), ...logs];
+        newLogs = [];
+        renderLogs();
+        updateNewLogsIndicator();
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+
+        document.querySelectorAll('.tabs-menu button').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        document.getElementById(`tab-${tab}`).classList.add('active');
+
+        renderLogs();
+    }
+
+    function renderLogs() {
+        let filteredLogs = logs;
+
+        // Filter by tab
+        if (currentTab === 'errors') {
+            filteredLogs = logs.filter(l => l.level === 'ERROR');
+        } else if (currentTab === 'warnings') {
+            filteredLogs = logs.filter(l => l.level === 'WARN');
+        }
+
+        // Apply additional filters
+        const levelFilter = document.getElementById('log-level').value;
+        const componentFilter = document.getElementById('log-component').value;
+
+        if (levelFilter !== 'all') {
+            filteredLogs = filteredLogs.filter(l => l.level === levelFilter);
+        }
+        if (componentFilter !== 'all') {
+            filteredLogs = filteredLogs.filter(l => l.component === componentFilter);
+        }
+
+        const container = document.getElementById('log-entries');
+        if (filteredLogs.length === 0) {
+            container.innerHTML = '<div class="log-entry info">Логи не найдены</div>';
+            return;
+        }
+
+        container.innerHTML = filteredLogs.map(log => `
+            <div class="log-entry ${log.level.toLowerCase()}">
+                <span class="log-timestamp">${log.timestamp}</span>
+                <span class="log-level">${log.level}</span>
+                <strong>${log.component}:</strong> ${log.message}
+            </div>
+        `).join('');
+    }
+
+    function loadAuditLogs() {
+        const tbody = document.getElementById('audit-log-tbody');
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Загрузка...</td></tr>';
+
+        fetch(`/api/audit-log?cursor=${auditCursor || ''}&limit=${PAGE_SIZE}`)
+            .then(response => response.json())
+            .then(data => {
+                auditLogs = data.logs;
+                renderAuditLogs();
+
+                document.getElementById('audit-next-page').disabled = !data.has_more;
+                document.getElementById('audit-prev-page').disabled = auditCurrentPage === 0;
+                document.getElementById('audit-current-count').textContent = auditLogs.length;
+
+                if (data.next_cursor && auditCursors.length === auditCurrentPage + 1) {
+                    auditCursors.push(data.next_cursor);
+                }
+            })
+            .catch(error => {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px; color: red;">Error loading data</td></tr>';
+                console.error('Error:', error);
+            });
+    }
+
+    function renderAuditLogs() {
+        const tbody = document.getElementById('audit-log-tbody');
+        if (auditLogs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Аудит-лог пуст</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = auditLogs.map(log => `
+            <tr>
+                <td>${log.timestamp}</td>
+                <td>${log.user}</td>
+                <td>${log.action}</td>
+                <td>${log.rule}</td>
+                <td>${log.changes}</td>
+            </tr>
+        `).join('');
+    }
+
+    function loadAuditNextPage() {
+        if (auditCursors.length > auditCurrentPage + 1) {
+            auditCurrentPage++;
+            auditCursor = auditCursors[auditCurrentPage];
+            loadAuditLogs();
+        }
+    }
+
+    function loadAuditPreviousPage() {
+        if (auditCurrentPage > 0) {
+            auditCurrentPage--;
+            auditCursor = auditCursors[auditCurrentPage];
+            loadAuditLogs();
+        }
+    }
+
+    function refreshLogs() {
+        renderLogs();
+
+        auditCursor = null;
+        auditCursors = [null];
+        auditCurrentPage = 0;
+        loadAuditLogs();
+    }
+
+    function filterLogs() {
+        renderLogs();
+    }
+
+    function handleSearch(event) {
+        event.preventDefault();
+        const searchTerm = document.getElementById('log-search').value;
+        // TODO: Implement search
+        console.log('Searching for:', searchTerm);
+    }
+
+    // Initial load
+    (async () => {
+        await loadLogs(); // wait for logs to load
+    })();
+</script>
+{% endblock %}

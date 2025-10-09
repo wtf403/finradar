@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Финансовый Радар{% endblock %}</title>
+    <link rel="stylesheet" href="https://unpkg.com/98.css">
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <style>
+        /* Базовые стили разметки */
+        body {
+            margin: 0;
+            padding: 0;
+            background: #008080;
+            font-family: 'MS Sans Serif', sans-serif;
+        }
+
+        ._layout {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Шапка */
+        ._header {
+            background: #c0c0c0;
+            padding: 4px;
+            border-bottom: 2px solid #000;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        ._logo {
+            padding: 2px 8px;
+            background: #000080;
+            color: #fff;
+            margin-left: 4px;
+            cursor: pointer;
+        }
+
+        ._nav {
+            display: flex;
+            gap: 2px;
+        }
+
+        ._nav-btn { min-width: 80px; }
+        ._nav-btn._active { box-shadow: inset 1px 1px 0 #000, inset -1px -1px 0 #fff; }
+
+        /* Основная область */
+        ._main {
+            flex: 1;
+            display: flex;
+            padding: 8px;
+            gap: 8px;
+            overflow: hidden;
+        }
+
+        /* Нижняя строка статуса */
+        ._status {
+            background: #c0c0c0;
+            text-align: center;
+            border-top: 1px solid #fff;
+            display: flex;
+            gap: 0;
+        }
+
+        ._status-field { border-right: 1px solid #808080; border-bottom: 1px solid #fff; padding: 2px 4px; margin: 0; font-size: 11px; }
+        ._status-field._clickable { cursor: pointer; background: #fff; }
+        ._status-field._clickable:hover { background: #e0e0e0; }
+
+        /* Базовая разметка модалок */
+        ._modal, .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        ._modal.active, .modal-overlay.active {
+            display: flex;
+        }
+
+        ._modal-content, .modal-content {
+            width: 600px;
+            max-width: 90%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+        }
+    </style>
+    {% block styles %}{% endblock %}
+</head>
+<body>
+    <div class="_layout">
+        <header class="_header">
+            <div class="_logo" onclick="window.location.href='/'">
+                📡 Финансовый Радар
+            </div>
+
+            <div class="_nav">
+                <button class="_nav-btn {% if active_page == 'transactions' %}_active{% endif %}"
+                        onclick="window.location.href='/transactions'">
+                    Транзакции
+                </button>
+                <button class="_nav-btn {% if active_page == 'rules' %}_active{% endif %}"
+                        onclick="window.location.href='/rules'">
+                    Правила
+                </button>
+                <button class="_nav-btn {% if active_page == 'logs' %}_active{% endif %}"
+                        onclick="window.location.href='/logs'">
+                    Логи / Журнал
+                </button>
+                <button class="_nav-btn {% if active_page == 'stats' %}_active{% endif %}"
+                        onclick="window.location.href='/stats'">
+                    Статистика
+                </button>
+                <button class="_nav-btn {% if active_page == 'generator' %}_active{% endif %}"
+                        onclick="window.location.href='/generator'">
+                    Генератор
+                </button>
+            </div>
+
+            <div style="margin-left: auto;">
+                <span style="margin-right: 8px;">admin@radar.local</span>
+                <button hx-get="/logout" hx-target="body" hx-swap="innerHTML">Выход</button>
+            </div>
+        </header>
+
+        <main class="_main">
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="_status">
+            <p class="_status-field">🟢 Статус системы: В работе</p>
+            <p class="_status-field">📊 Очередь: <span id="queue-size">142</span></p>
+            <p class="_status-field">⚙️ Воркеры: <span id="workers">8/12</span></p>
+            <p class="_status-field">💾 Кэш правил: OK</p>
+            <p class="_status-field">✅ Обработано: <span id="processed-count">12,847</span></p>
+            <p class="_status-field">🔔 Алерты: <span id="alert-count">17</span></p>
+            <p class="_status-field _clickable" style="margin-left: auto;"
+               onclick="document.getElementById('alerts-modal') && document.getElementById('alerts-modal').classList.add('active')">
+               ❗ Ошибок: <span id="error-count">3</span>
+            </p>
+        </footer>
+
+        {% include 'partials/modals.html' %}
+    </div>
+
+    <script>
+        // Глобальные утилиты
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('active');
+        }
+
+        // Закрытие модалок при клике вне окна
+        document.querySelectorAll('._modal, .modal-overlay').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === e.currentTarget) {
+                    e.currentTarget.classList.remove('active');
+                }
+            });
+        });
+
+        // Инициализация Socket.IO
+        const socket = io();
+
+        // Обновление статуса
+        socket.on('status_update', function(data) {
+            if (data.queue_size !== undefined) {
+                document.getElementById('queue-size').textContent = data.queue_size;
+            }
+            if (data.workers !== undefined) {
+                document.getElementById('workers').textContent = data.workers;
+            }
+            if (data.processed_count !== undefined) {
+                document.getElementById('processed-count').textContent = data.processed_count.toLocaleString();
+            }
+            if (data.alert_count !== undefined) {
+                document.getElementById('alert-count').textContent = data.alert_count;
+            }
+            if (data.error_count !== undefined) {
+                document.getElementById('error-count').textContent = data.error_count;
+            }
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

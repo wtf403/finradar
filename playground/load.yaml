@@ -1,0 +1,40 @@
+# Конфигурация Yandex Tank для нагрузочного тестирования
+
+phantom:
+  address: web:8000
+  load_profile:
+    load_type: rps
+    schedule: line(1, 100, 10m) const(100, 20m) line(100, 200, 10m) const(200, 10m)
+
+  header_http: "1.1"
+  headers:
+    - "[Host: itonecup.app]"
+    - "[Connection: close]"
+    - "[Content-Type: application/json]"
+
+  uris:
+    - /health
+    - /api/transactions?tab=all&limit=50
+    - /api/rules
+    - /stats
+
+  ammo:
+    type: uri
+    file: ./ammo.txt
+
+console:
+  enabled: true
+
+telegraf:
+  enabled: false
+
+uploader:
+  enabled: false
+
+monitoring:
+  enabled: false
+
+# Результаты
+artifacts_base_dir: ./results
+artifacts_dir: "%Y-%m-%d_%H-%M-%S"
+
